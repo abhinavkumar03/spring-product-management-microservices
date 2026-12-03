@@ -175,4 +175,81 @@ class ProductServiceTest {
 
         verifyNoInteractions(productRepository);
     }
+
+    @Test
+    void shouldUpdateProductSuccessfully() {
+
+        ProductRequest request = new ProductRequest();
+        request.setName("iPhone 17 Pro");
+        request.setDescription("Updated smartphone");
+        request.setPrice(new BigDecimal("99999.00"));
+        request.setStockQuantity(15);
+        request.setCategory("Electronics");
+
+        when(productRepository.findById(1L))
+                .thenReturn(Optional.of(product));
+
+        when(productRepository.save(any(Product.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        ProductResponse response =
+                productService.updateProduct(1L, request);
+
+        assertEquals("iPhone 17 Pro", response.getName());
+        assertEquals(
+                new BigDecimal("99999.00"),
+                response.getPrice()
+        );
+        assertEquals(15, response.getStockQuantity());
+
+        verify(productRepository).findById(1L);
+        verify(productRepository).save(any(Product.class));
+    }
+
+    @Test
+    void shouldSoftDeleteProductSuccessfully() {
+
+        when(productRepository.findById(1L))
+                .thenReturn(Optional.of(product));
+
+        when(productRepository.save(any(Product.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        productService.deleteProduct(1L);
+
+        assertFalse(product.getActive());
+
+        verify(productRepository).findById(1L);
+        verify(productRepository).save(product);
+    }
+
+    @Test
+    void shouldThrowExceptionWhenUpdatingNonExistingProduct() {
+
+        ProductRequest request = new ProductRequest();
+
+        when(productRepository.findById(999L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                ProductNotFoundException.class,
+                () -> productService.updateProduct(999L, request)
+        );
+
+        verify(productRepository, never()).save(any(Product.class));
+    }
+
+    @Test
+    void shouldThrowExceptionWhenDeletingNonExistingProduct() {
+
+        when(productRepository.findById(999L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                ProductNotFoundException.class,
+                () -> productService.deleteProduct(999L)
+        );
+
+        verify(productRepository, never()).save(any(Product.class));
+    }
 }
