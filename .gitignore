@@ -22,5 +22,7 @@ out/
 
 AI_AGENT_HANDOFF.md
 
+/config-repo/
+
 # Test reports
 **/target/site/jacoco/

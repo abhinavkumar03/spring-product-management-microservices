@@ -286,6 +286,17 @@ output. - IntelliJ imports the root Maven project without errors. -
 `mvn validate` ends with `BUILD SUCCESS`. - Git status is clean or only
 contains intended initial project files.
 
+### Phase 1 Progress: Project Setup & Root Maven POM
+
+- [x] Verified `java -version` (Java 21 active)
+- [x] Verified `mvn -version` (Maven using Java 21)
+- [x] Verified `mysql --version` and `git --version`
+- [x] Created project root `~/Projects/124513_Abhinav_POC` and directory structure (`infrastructure`, `services`, `config-repo`, `database`, `postman`, `documentation`, `docker`, `reports`)
+- [x] Initialized Git repository (`git init`) and created `.gitignore`
+- [x] Created root `pom.xml` with centralized Spring Boot and Spring Cloud dependency management
+- [x] Opened project in IntelliJ IDEA and configured Project SDK and Maven JDK to Java 21
+- [x] Ran `mvn validate` and confirmed `BUILD SUCCESS`
+
 ### Phase 2 --- Infrastructure services
 
 Build in this order: 1. Eureka Server. 2. Config Server using the local
@@ -296,6 +307,44 @@ Acceptance: - Eureka dashboard is reachable at
 `http://localhost:8761`. - Config Server successfully serves each
 service's configuration. - Gateway starts and routes requests to
 registered services. - Startup order and ports are documented.
+
+### Eureka Server Progress
+
+- [x] Created Eureka Server module
+- [x] Registered module in root Maven POM
+- [x] Added Eureka Server dependency
+- [x] Implemented `EurekaServerApplication`
+- [x] Configured `application.yml`
+- [x] Maven build successful
+- [x] Eureka application starts successfully
+- [x] Dashboard accessible at `localhost:8761`
+- [x] Actuator health returns `UP`
+- [x] Git commit created
+
+### Config Server Progress
+
+- [x] Config Server module added to root `pom.xml`
+- [x] Config Server POM created
+- [x] `ConfigServerApplication` starts successfully
+- [x] Local `config-repo` initialized with branch `main`
+- [x] Configuration files committed successfully
+- [x] Maven build reports `BUILD SUCCESS`
+- [x] Config Server health endpoint returns `UP`
+- [x] Product Service configuration endpoint returns JSON
+- [x] `CONFIG-SERVER` appears in Eureka dashboard
+
+### API Gateway Implementation Progress 
+
+- [x] Gateway module added to root `pom.xml`
+- [x] Gateway POM created with WebFlux starter
+- [x] Main application class created
+- [x] Gateway `application.yml` configured
+- [x] `api-gateway.yml` added to `config-repo`
+- [x] Configuration changes committed to Git
+- [x] Maven build successful
+- [x] Gateway health returns `UP`
+- [x] Three routes visible in Gateway actuator
+- [x] `API-GATEWAY` registered in Eureka
 
 ### Phase 3 --- Product Service
 
@@ -309,6 +358,103 @@ integration tests.
 Acceptance: - Product APIs work through the service and gateway. - Data
 persists in `product_db`. - Invalid input and unknown product IDs return
 appropriate errors. - Tests pass.
+
+### Product Service Foundation
+
+- [x] Product Service module added to root POM
+- [x] Directory structure created
+- [x] Product Service POM created
+- [x] Main application class created
+- [x] Local `application.yml` created
+- [x] Config repository updated and committed
+- [x] MySQL `product_db` created
+- [x] Maven build successful
+
+### Entity and Repository Progress
+
+- [x] `Product.java` created
+- [x] `ProductRepository.java` created
+- [x] Maven build successful
+- [x] Product Service starts successfully
+- [x] `products` table created in MySQL
+- [x] Table columns match the entity
+
+**Gateway Base URL:** `http://localhost:8080/api/products`  
+**Service Base URL (Direct):** `http://localhost:8081/api/products`  
+**Service Discovery & Config:** Eureka (`http://localhost:8761`), Config Server (`http://localhost:8888`)  
+**Database:** MySQL (`product_db` -> `products`)
+
+### Verification Checklist
+
+- [x] `ProductController.java` created
+- [x] Maven build successful
+- [x] Product Service starts successfully
+- [x] `POST` creates product through Gateway
+- [x] `GET` all products works
+- [x] `GET` product by ID works
+- [x] Category filtering works
+- [x] `PUT` updates product
+- [x] `DELETE` performs soft delete
+- [x] Invalid product request returns `400`
+
+### Sample Verification Commands
+
+#### 1. Create Product (`POST /api/products`)
+
+```bash
+curl -i -X POST http://localhost:8080/api/products \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "iPhone 17",
+    "description": "Apple smartphone with advanced camera",
+    "price": 79999.00,
+    "stockQuantity": 25,
+    "category": "Electronics"
+  }'
+```
+
+#### 2. Get All Active Products (`GET /api/products`)
+```bash
+curl -i -s http://localhost:8080/api/products
+```
+
+#### 3. Get Product by ID (`GET /api/products/{id}`)
+```bash
+curl -i -s http://localhost:8080/api/products/1
+```
+
+#### 4. Filter by Category (`GET /api/products/category/{category}`)
+```bash
+curl -i -s "http://localhost:8080/api/products/category/Electronics"
+```
+
+#### 5. Update Product (`PUT /api/products/{id})
+```bash
+curl -i -s -X PUT http://localhost:8080/api/products/1 \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "iPhone 17 Pro",
+    "description": "Updated smartphone details",
+    "price": 119999.00,
+    "stockQuantity": 15,
+    "category": "Electronics"
+  }'
+```
+
+### Target Status Mapping
+| Scenario | Expected HTTP Status |
+| :--- | :--- |
+| Product created successfully | `201 Created` |
+| Product not found / inactive (`active == false`) | `404 Not Found` |
+| Invalid request or validation failure | `400 Bad Request` |
+| Database constraint conflict | `409 Conflict` |
+| Unexpected server error | `500 Internal Server Error` |
+
+#### 6. Soft Delete Product (`DELETE /api/products/{id})
+```bash
+curl -i -s -X DELETE http://localhost:8080/api/products/1
+```
+
 
 ### Phase 4 --- User Service
 
