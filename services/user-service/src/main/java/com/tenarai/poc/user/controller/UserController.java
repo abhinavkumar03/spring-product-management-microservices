@@ -3,6 +3,9 @@ package com.tenarai.poc.user.controller;
 import com.tenarai.poc.user.dto.request.UserRegistrationRequest;
 import com.tenarai.poc.user.dto.response.UserResponse;
 import com.tenarai.poc.user.service.UserService;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import java.util.List;
 
 import jakarta.validation.Valid;
 
@@ -29,5 +32,25 @@ public class UserController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(response);
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<UserResponse> getMyProfile(
+            Authentication authentication
+    ) {
+        String email = authentication.getName();
+
+        return ResponseEntity.ok(
+                userService.getUserProfile(email)
+        );
+    }
+
+    @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<UserResponse>> getAllUsers() {
+
+        return ResponseEntity.ok(
+                userService.getAllUsers()
+        );
     }
 }

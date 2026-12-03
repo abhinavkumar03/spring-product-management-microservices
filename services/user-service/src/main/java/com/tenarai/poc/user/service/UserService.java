@@ -9,11 +9,12 @@ import com.tenarai.poc.user.exception.EmailAlreadyExistsException;
 import com.tenarai.poc.user.exception.RoleNotFoundException;
 import com.tenarai.poc.user.repository.RoleRepository;
 import com.tenarai.poc.user.repository.UserRepository;
-
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Set;
 import java.util.Locale;
 import java.util.stream.Collectors;
@@ -67,6 +68,26 @@ public class UserService {
         User savedUser = userRepository.save(user);
 
         return mapToResponse(savedUser);
+    }
+
+    @Transactional(readOnly = true)
+    public UserResponse getUserProfile(String email) {
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() ->
+                        new UsernameNotFoundException("User not found")
+                );
+
+        return mapToResponse(user);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserResponse> getAllUsers() {
+
+        return userRepository.findAll()
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
     }
 
     private UserResponse mapToResponse(User user) {
