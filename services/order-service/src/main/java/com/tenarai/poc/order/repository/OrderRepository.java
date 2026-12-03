@@ -13,4 +13,14 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findAllByCustomerEmailOrderByCreatedAtDesc(
             String customerEmail
     );
+
+    Optional<Order> findByIdAndCustomerEmail(
+            Long id,
+            String customerEmail
+    );
+
+    Optional<Order> findByOrderNumberAndCustomerEmail(
+            String orderNumber,
+            String customerEmail
+    );
 }

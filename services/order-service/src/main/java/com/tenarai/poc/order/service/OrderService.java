@@ -9,9 +9,7 @@ import com.tenarai.poc.order.dto.response.ProductResponse;
 import com.tenarai.poc.order.entity.Order;
 import com.tenarai.poc.order.entity.OrderItem;
 import com.tenarai.poc.order.entity.OrderStatus;
-import com.tenarai.poc.order.exception.InsufficientStockException;
-import com.tenarai.poc.order.exception.ProductServiceException;
-import com.tenarai.poc.order.exception.ProductUnavailableException;
+import com.tenarai.poc.order.exception.*;
 import com.tenarai.poc.order.repository.OrderRepository;
 import feign.FeignException;
 import org.springframework.stereotype.Service;
@@ -118,6 +116,105 @@ public class OrderService {
                     exception
             );
         }
+    }
+
+    @Transactional(readOnly = true)
+    public List<OrderResponse> getMyOrders(String customerEmail) {
+
+        return orderRepository
+                .findAllByCustomerEmailOrderByCreatedAtDesc(customerEmail)
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse getOrderById(
+            Long orderId,
+            String customerEmail
+    ) {
+
+        Order order = orderRepository
+                .findByIdAndCustomerEmail(orderId, customerEmail)
+                .orElseThrow(() ->
+                        new OrderNotFoundException(
+                                "Order not found: " + orderId
+                        )
+                );
+
+        return mapToResponse(order);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse getOrderByNumber(
+            String orderNumber,
+            String customerEmail
+    ) {
+
+        Order order = orderRepository
+                .findByOrderNumberAndCustomerEmail(
+                        orderNumber,
+                        customerEmail
+                )
+                .orElseThrow(() ->
+                        new OrderNotFoundException(
+                                "Order not found: " + orderNumber
+                        )
+                );
+
+        return mapToResponse(order);
+    }
+
+    @Transactional
+    public OrderResponse updateOrderStatus(
+            Long orderId,
+            OrderStatus newStatus
+    ) {
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() ->
+                        new OrderNotFoundException(
+                                "Order not found: " + orderId
+                        )
+                );
+
+        if (!isValidStatusTransition(order.getStatus(), newStatus)) {
+            throw new InvalidOrderStatusTransitionException(
+                    "Cannot change order status from "
+                            + order.getStatus() + " to " + newStatus
+            );
+        }
+
+        order.setStatus(newStatus);
+
+        Order updatedOrder = orderRepository.save(order);
+
+        return mapToResponse(updatedOrder);
+    }
+
+    private boolean isValidStatusTransition(
+            OrderStatus currentStatus,
+            OrderStatus newStatus
+    ) {
+
+        return switch (currentStatus) {
+            case PENDING ->
+                    newStatus == OrderStatus.CONFIRMED
+                            || newStatus == OrderStatus.CANCELLED;
+
+            case CONFIRMED ->
+                    newStatus == OrderStatus.PROCESSING
+                            || newStatus == OrderStatus.CANCELLED;
+
+            case PROCESSING ->
+                    newStatus == OrderStatus.SHIPPED
+                            || newStatus == OrderStatus.CANCELLED;
+
+            case SHIPPED ->
+                    newStatus == OrderStatus.DELIVERED;
+
+            case DELIVERED, CANCELLED -> false;
+        };
     }
 
     private OrderResponse mapToResponse(Order order) {
