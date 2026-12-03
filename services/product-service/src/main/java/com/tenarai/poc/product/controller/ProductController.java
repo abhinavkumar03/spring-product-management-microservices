@@ -4,6 +4,7 @@ package com.tenarai.poc.product.controller;
 import com.tenarai.poc.product.dto.request.ProductRequest;
 import com.tenarai.poc.product.dto.response.ProductResponse;
 import com.tenarai.poc.product.service.ProductService;
+import com.tenarai.poc.product.dto.response.ProductPageResponse;
 
 import jakarta.validation.Valid;
 
@@ -31,6 +32,22 @@ public class ProductController {
         ProductResponse response = productService.createProduct(request);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping("/page")
+    public ResponseEntity<ProductPageResponse> getProducts(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "id") String sortBy,
+            @RequestParam(defaultValue = "ASC") String direction,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String category
+    ) {
+        return ResponseEntity.ok(
+                productService.getProducts(
+                        page, size, sortBy, direction, search, category
+                )
+        );
     }
 
     // Get all products

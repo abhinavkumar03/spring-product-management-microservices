@@ -6,6 +6,11 @@ import com.tenarai.poc.product.dto.response.ProductResponse;
 import com.tenarai.poc.product.entity.Product;
 import com.tenarai.poc.product.exception.ProductNotFoundException;
 import com.tenarai.poc.product.repository.ProductRepository;
+import com.tenarai.poc.product.dto.response.ProductPageResponse;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,11 +44,88 @@ public class ProductService {
         return mapToResponse(savedProduct);
     }
 
+    @Transactional(readOnly = true)
+    public ProductPageResponse getProducts(
+            int page,
+            int size,
+            String sortBy,
+            String direction,
+            String search,
+            String category
+    ) {
+
+        if (page < 0) {
+            throw new IllegalArgumentException("Page number cannot be negative");
+        }
+
+        if (size < 1 || size > 100) {
+            throw new IllegalArgumentException(
+                    "Page size must be between 1 and 100"
+            );
+        }
+
+        // Allow only known entity fields for sorting.
+        List<String> allowedSortFields = List.of(
+                "id", "name", "price", "createdAt", "updatedAt"
+        );
+
+        if (!allowedSortFields.contains(sortBy)) {
+            throw new IllegalArgumentException("Invalid sort field: " + sortBy);
+        }
+
+        Sort.Direction sortDirection;
+
+        try {
+            sortDirection = Sort.Direction.fromString(direction);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException(
+                    "Sort direction must be ASC or DESC"
+            );
+        }
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(sortDirection, sortBy)
+        );
+
+        Page<Product> productPage;
+
+        if (search != null && !search.isBlank()) {
+            productPage = productRepository
+                    .findByActiveTrueAndNameContainingIgnoreCase(
+                            search.trim(), pageable
+                    );
+        } else if (category != null && !category.isBlank()) {
+            productPage = productRepository
+                    .findByActiveTrueAndCategoryIgnoreCase(
+                            category.trim(), pageable
+                    );
+        } else {
+            productPage = productRepository.findByActiveTrue(pageable);
+        }
+
+        List<ProductResponse> products = productPage.getContent()
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+
+        return new ProductPageResponse(
+                products,
+                productPage.getNumber(),
+                productPage.getSize(),
+                productPage.getTotalElements(),
+                productPage.getTotalPages(),
+                productPage.isFirst(),
+                productPage.isLast()
+        );
+    }
+
     // Get all active products
     @Transactional(readOnly = true)
     public List<ProductResponse> getAllProducts() {
 
-        return productRepository.findByActiveTrue()
+        return productRepository.findByActiveTrue(Pageable.unpaged())
                 .stream()
                 .map(this::mapToResponse)
                 .toList();
@@ -67,9 +149,14 @@ public class ProductService {
     @Transactional(readOnly = true)
     public List<ProductResponse> getProductsByCategory(String category) {
 
-        return productRepository.findByCategory(category)
+        if (category == null || category.isBlank()) {
+            throw new IllegalArgumentException("Category cannot be blank");
+        }
+
+        return productRepository
+                .findByActiveTrueAndCategoryIgnoreCase(category.trim(), Pageable.unpaged())
+                .getContent()
                 .stream()
-                .filter(product -> Boolean.TRUE.equals(product.getActive()))
                 .map(this::mapToResponse)
                 .toList();
     }
