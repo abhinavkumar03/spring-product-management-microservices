@@ -16,6 +16,7 @@
         <module>infrastructure/config-server</module>
         <module>infrastructure/api-gateway</module>
         <module>services/product-service</module>
+        <module>services/user-service</module>
     </modules>
 
     <name>Product Management Microservices POC</name>
