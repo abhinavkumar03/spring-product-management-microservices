@@ -36,4 +36,15 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             @Param("productId") Long productId,
             @Param("quantity") int quantity
     );
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+        UPDATE Product p
+        SET p.stockQuantity = p.stockQuantity + :quantity
+        WHERE p.id = :productId
+        """)
+    int releaseStock(
+            @Param("productId") Long productId,
+            @Param("quantity") int quantity
+    );
 }

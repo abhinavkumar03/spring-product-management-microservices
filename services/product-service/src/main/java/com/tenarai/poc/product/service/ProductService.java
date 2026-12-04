@@ -208,6 +208,17 @@ public class ProductService {
         return productRepository.reserveStock(productId, quantity) == 1;
     }
 
+    @Transactional
+    public boolean releaseStock(Long productId, int quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException(
+                    "Quantity must be greater than zero"
+            );
+        }
+
+        return productRepository.releaseStock(productId, quantity) == 1;
+    }
+
     // Entity to Response DTO conversion
     private ProductResponse mapToResponse(Product product) {
 
