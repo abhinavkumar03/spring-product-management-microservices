@@ -14,6 +14,11 @@ import com.tenarai.poc.order.repository.OrderRepository;
 import feign.FeignException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.tenarai.poc.order.dto.request.StockReservationRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -27,6 +32,7 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final ProductServiceClient productServiceClient;
     private final OrderNumberGenerator orderNumberGenerator;
+    private static final Logger log = LoggerFactory.getLogger(OrderService.class);
 
     public OrderService(
             OrderRepository orderRepository,
@@ -52,55 +58,90 @@ public class OrderService {
 
         Set<Long> productIds = new HashSet<>();
 
+        // Keep validated products and quantities for the reservation stage.
+        Map<Long, Integer> requestedQuantities = new LinkedHashMap<>();
+
+        // Stage 1: Validate all products and prepare order items.
         for (OrderItemRequest itemRequest : request.getItems()) {
 
-            if (!productIds.add(itemRequest.getProductId())) {
+            Long productId = itemRequest.getProductId();
+            Integer quantity = itemRequest.getQuantity();
+
+            if (!productIds.add(productId)) {
                 throw new IllegalArgumentException(
-                        "Duplicate product ID: " + itemRequest.getProductId()
+                        "Duplicate product ID: " + productId
                 );
             }
 
-            ProductResponse product = getProduct(itemRequest.getProductId());
+            ProductResponse product = getProduct(productId);
 
             if (product.getActive() == null || !product.getActive()) {
                 throw new ProductUnavailableException(
-                        "Product is not available: " + itemRequest.getProductId()
+                        "Product is not available: " + productId
                 );
             }
 
             if (product.getStockQuantity() == null
-                    || product.getStockQuantity() < itemRequest.getQuantity()) {
+                    || product.getStockQuantity() < quantity) {
                 throw new InsufficientStockException(
-                        "Insufficient stock for product: " + product.getId()
+                        "Insufficient stock for product: " + productId
                 );
             }
 
             if (product.getPrice() == null
                     || product.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
                 throw new ProductUnavailableException(
-                        "Product has an invalid price: " + product.getId()
+                        "Product has an invalid price: " + productId
                 );
             }
 
             BigDecimal subtotal = product.getPrice()
-                    .multiply(BigDecimal.valueOf(itemRequest.getQuantity()));
+                    .multiply(BigDecimal.valueOf(quantity));
 
             OrderItem orderItem = new OrderItem();
             orderItem.setProductId(product.getId());
             orderItem.setProductName(product.getName());
             orderItem.setUnitPrice(product.getPrice());
-            orderItem.setQuantity(itemRequest.getQuantity());
+            orderItem.setQuantity(quantity);
             orderItem.setSubtotal(subtotal);
 
             order.addItem(orderItem);
             totalAmount = totalAmount.add(subtotal);
+
+            requestedQuantities.put(productId, quantity);
         }
 
         order.setTotalAmount(totalAmount);
 
-        Order savedOrder = orderRepository.save(order);
+        // Tracks only reservations that Product Service confirmed.
+        Map<Long, Integer> reservedQuantities = new LinkedHashMap<>();
 
-        return mapToResponse(savedOrder);
+        try {
+            // Stage 2: Reserve stock in Product Service.
+            for (Map.Entry<Long, Integer> entry :
+                    requestedQuantities.entrySet()) {
+
+                Long productId = entry.getKey();
+                Integer quantity = entry.getValue();
+
+                reserveStock(productId, quantity);
+
+                // Record only after a successful remote reservation.
+                reservedQuantities.put(productId, quantity);
+            }
+
+            // Flush now so database persistence errors occur before returning.
+            Order savedOrder = orderRepository.saveAndFlush(order);
+
+            return mapToResponse(savedOrder);
+
+        } catch (RuntimeException exception) {
+
+            // Product DB is independent of Order DB, so compensate explicitly.
+            releaseReservedStock(reservedQuantities);
+
+            throw exception;
+        }
     }
 
     private ProductResponse getProduct(Long productId) {
@@ -215,6 +256,54 @@ public class OrderService {
 
             case DELIVERED, CANCELLED -> false;
         };
+    }
+
+    private void reserveStock(Long productId, int quantity) {
+        try {
+            productServiceClient.reserveStock(
+                    productId,
+                    new StockReservationRequest(quantity)
+            );
+
+        } catch (FeignException.Conflict exception) {
+            throw new InsufficientStockException(
+                    "Insufficient stock for product: " + productId
+            );
+
+        } catch (FeignException.NotFound exception) {
+            throw new ProductUnavailableException(
+                    "Product not found or unavailable: " + productId
+            );
+
+        } catch (FeignException exception) {
+            throw new ProductServiceException(
+                    "Unable to reserve product stock. Please try again later.",
+                    exception
+            );
+        }
+    }
+
+    private void releaseReservedStock(
+            Map<Long, Integer> reservedQuantities
+    ) {
+        for (Map.Entry<Long, Integer> entry :
+                reservedQuantities.entrySet()) {
+
+            try {
+                productServiceClient.releaseStock(
+                        entry.getKey(),
+                        new StockReservationRequest(entry.getValue())
+                );
+
+            } catch (RuntimeException exception) {
+                // Preserve the original order failure and log compensation failure.
+                log.error(
+                        "Failed to release reserved stock for product ID: {}",
+                        entry.getKey(),
+                        exception
+                );
+            }
+        }
     }
 
     private OrderResponse mapToResponse(Order order) {
