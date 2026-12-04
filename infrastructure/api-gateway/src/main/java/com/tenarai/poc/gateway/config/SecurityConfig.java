@@ -85,6 +85,8 @@ public class SecurityConfig {
                                 "/api/users/login"
                         ).permitAll()
 
+                        .pathMatchers("/actuator/prometheus").permitAll()
+
                         // Public product GET endpoints
                         .pathMatchers(
                                 HttpMethod.GET,

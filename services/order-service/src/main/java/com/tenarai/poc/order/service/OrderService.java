@@ -53,6 +53,11 @@ public class OrderService {
             CreateOrderRequest request,
             String customerEmail
     ) {
+        log.info(
+                "Creating order for customer: {}",
+                customerEmail
+        );
+
         Order order = new Order();
         order.setOrderNumber(orderNumberGenerator.generate());
         order.setCustomerEmail(customerEmail);
@@ -137,6 +142,10 @@ public class OrderService {
             // Flush now so database persistence errors occur before returning.
             Order savedOrder = orderRepository.saveAndFlush(order);
 
+            log.info(
+                    "Order created successfully. Order number: {}",
+                    savedOrder.getOrderNumber()
+            );
             return mapToResponse(savedOrder);
 
         } catch (RuntimeException exception) {

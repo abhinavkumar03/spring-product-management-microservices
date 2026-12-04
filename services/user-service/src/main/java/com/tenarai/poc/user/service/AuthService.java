@@ -7,6 +7,8 @@ import com.tenarai.poc.user.entity.Role;
 import com.tenarai.poc.user.entity.User;
 import com.tenarai.poc.user.repository.UserRepository;
 import com.tenarai.poc.user.security.JwtService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -23,6 +25,8 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
     private final JwtService jwtService;
+    private static final Logger log = LoggerFactory.getLogger(UserService.class);
+
 
     public AuthService(
             AuthenticationManager authenticationManager,
@@ -70,6 +74,8 @@ public class AuthService {
                 roles,
                 user.getCreatedAt()
         );
+
+        log.info("User authenticated successfully: {}", email);
 
         return new LoginResponse(
                 token,
