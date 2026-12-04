@@ -1,6 +1,7 @@
 
 package com.tenarai.poc.product.config;
 
+import com.tenarai.poc.product.security.InternalApiKeyFilter;
 import com.tenarai.poc.product.security.JwtAuthenticationFilter;
 import com.tenarai.poc.product.security.JwtService;
 
@@ -18,6 +19,12 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
+    private final InternalApiKeyFilter internalApiKeyFilter;
+
+    public SecurityConfig(InternalApiKeyFilter internalApiKeyFilter) {
+        this.internalApiKeyFilter = internalApiKeyFilter;
+    }
 
     @Bean
     public JwtAuthenticationFilter jwtAuthenticationFilter(
@@ -49,6 +56,10 @@ public class SecurityConfig {
                         ).permitAll()
 
                         .requestMatchers(
+                                "/internal/**"
+                        ).hasRole("SERVICE")
+
+                        .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/products/**"
                         ).permitAll()
@@ -73,6 +84,11 @@ public class SecurityConfig {
 
                 .addFilterBefore(
                         jwtAuthenticationFilter,
+                        UsernamePasswordAuthenticationFilter.class
+                )
+
+                .addFilterBefore(
+                        internalApiKeyFilter,
                         UsernamePasswordAuthenticationFilter.class
                 );
 
