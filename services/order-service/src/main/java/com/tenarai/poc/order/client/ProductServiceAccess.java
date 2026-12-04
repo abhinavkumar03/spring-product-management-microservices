@@ -4,6 +4,7 @@ import com.tenarai.poc.order.dto.response.ProductResponse;
 import com.tenarai.poc.order.exception.ProductServiceException;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import org.springframework.stereotype.Component;
+import io.github.resilience4j.retry.annotation.Retry;
 import com.tenarai.poc.order.exception.ProductUnavailableException;
 import feign.FeignException;
 
@@ -16,6 +17,10 @@ public class ProductServiceAccess {
         this.productServiceClient = productServiceClient;
     }
 
+    @Retry(
+            name = "productServiceRead",
+            fallbackMethod = "getProductFallback"
+    )
     @CircuitBreaker(
             name = "productService",
             fallbackMethod = "getProductFallback"
