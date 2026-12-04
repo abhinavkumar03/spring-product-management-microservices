@@ -5,6 +5,7 @@ import com.tenarai.poc.product.dto.request.ProductRequest;
 import com.tenarai.poc.product.dto.response.ProductResponse;
 import com.tenarai.poc.product.entity.Product;
 import com.tenarai.poc.product.exception.ProductNotFoundException;
+import com.tenarai.poc.product.exception.StockReservationException;
 import com.tenarai.poc.product.repository.ProductRepository;
 import com.tenarai.poc.product.dto.response.ProductPageResponse;
 import org.springframework.data.domain.Page;
@@ -202,14 +203,41 @@ public class ProductService {
     }
 
     @Transactional
-    public boolean reserveStock(Long productId, int quantity) {
+    public void reserveStock(Long productId, int quantity) {
         if (quantity <= 0) {
             throw new IllegalArgumentException(
                     "Quantity must be greater than zero"
             );
         }
 
-        return productRepository.reserveStock(productId, quantity) == 1;
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() ->
+                        new ProductNotFoundException(
+                                "Product not found with ID: " + productId
+                        ));
+
+        if (!Boolean.TRUE.equals(product.getActive())) {
+            throw new StockReservationException(
+                    "PRODUCT_INACTIVE",
+                    "Cannot reserve stock for inactive product ID: " + productId,
+                    product.getStockQuantity(),
+                    quantity
+            );
+        }
+
+        int updatedRows = productRepository.reserveStock(productId, quantity);
+        if (updatedRows == 0) {
+            int currentStock = productRepository.findById(productId)
+                    .map(Product::getStockQuantity)
+                    .orElse(0);
+            throw new StockReservationException(
+                    "INSUFFICIENT_STOCK",
+                    "Insufficient stock for product ID: " + productId
+                            + " (available: " + currentStock + ", requested: " + quantity + ")",
+                    currentStock,
+                    quantity
+            );
+        }
     }
 
     @Transactional

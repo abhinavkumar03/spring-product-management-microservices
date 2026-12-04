@@ -4,6 +4,7 @@ import com.tenarai.poc.product.dto.request.ProductRequest;
 import com.tenarai.poc.product.dto.response.ProductResponse;
 import com.tenarai.poc.product.entity.Product;
 import com.tenarai.poc.product.exception.ProductNotFoundException;
+import com.tenarai.poc.product.exception.StockReservationException;
 import com.tenarai.poc.product.repository.ProductRepository;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -26,7 +27,6 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -251,5 +251,67 @@ class ProductServiceTest {
         );
 
         verify(productRepository, never()).save(any(Product.class));
+    }
+
+    @Test
+    void shouldReserveStockWhenActiveAndSufficientStockExists() {
+        when(productRepository.findById(1L))
+                .thenReturn(Optional.of(product));
+        when(productRepository.reserveStock(1L, 5))
+                .thenReturn(1);
+
+        assertDoesNotThrow(() -> productService.reserveStock(1L, 5));
+
+        verify(productRepository).findById(1L);
+        verify(productRepository).reserveStock(1L, 5);
+    }
+
+    @Test
+    void shouldThrowNotFoundWhenReservingStockForMissingProduct() {
+        when(productRepository.findById(999L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                ProductNotFoundException.class,
+                () -> productService.reserveStock(999L, 2)
+        );
+
+        verify(productRepository).findById(999L);
+        verify(productRepository, never()).reserveStock(anyLong(), anyInt());
+    }
+
+    @Test
+    void shouldThrowConflictWhenReservingStockForInactiveProduct() {
+        product.setActive(false);
+        when(productRepository.findById(1L))
+                .thenReturn(Optional.of(product));
+
+        StockReservationException ex = assertThrows(
+                StockReservationException.class,
+                () -> productService.reserveStock(1L, 2)
+        );
+
+        assertEquals("PRODUCT_INACTIVE", ex.getCode());
+        assertEquals(25, ex.getAvailableStock());
+        assertEquals(2, ex.getRequestedQuantity());
+        verify(productRepository, never()).reserveStock(anyLong(), anyInt());
+    }
+
+    @Test
+    void shouldThrowConflictWhenReservingMoreThanAvailableStock() {
+        when(productRepository.findById(1L))
+                .thenReturn(Optional.of(product));
+        when(productRepository.reserveStock(1L, 50))
+                .thenReturn(0);
+
+        StockReservationException ex = assertThrows(
+                StockReservationException.class,
+                () -> productService.reserveStock(1L, 50)
+        );
+
+        assertEquals("INSUFFICIENT_STOCK", ex.getCode());
+        assertEquals(25, ex.getAvailableStock());
+        assertEquals(50, ex.getRequestedQuantity());
+        verify(productRepository).reserveStock(1L, 50);
     }
 }
