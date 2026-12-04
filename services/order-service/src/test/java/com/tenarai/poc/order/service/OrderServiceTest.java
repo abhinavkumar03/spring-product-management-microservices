@@ -16,6 +16,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -67,7 +69,7 @@ class OrderServiceTest {
     void createOrderSuccessfully() {
         when(orderNumberGenerator.generate()).thenReturn("ORD-TEST123456");
         when(productServiceClient.getProductById(1L)).thenReturn(product);
-        when(orderRepository.save(any(Order.class)))
+        when(orderRepository.saveAndFlush(any(Order.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         var response = orderService.createOrder(
@@ -81,7 +83,7 @@ class OrderServiceTest {
         assertEquals(new BigDecimal("100000.00"), response.getTotalAmount());
         assertEquals(1, response.getItems().size());
 
-        verify(orderRepository).save(any(Order.class));
+        verify(orderRepository).saveAndFlush(any(Order.class));
     }
 
     @Test
@@ -102,7 +104,7 @@ class OrderServiceTest {
         when(orderNumberGenerator.generate()).thenReturn("ORD-TEST123456");
         when(productServiceClient.getProductById(1L)).thenReturn(product);
         when(productServiceClient.getProductById(2L)).thenReturn(secondProduct);
-        when(orderRepository.save(any(Order.class)))
+        when(orderRepository.saveAndFlush(any(Order.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         var response = orderService.createOrder(request, "customer@example.com");
