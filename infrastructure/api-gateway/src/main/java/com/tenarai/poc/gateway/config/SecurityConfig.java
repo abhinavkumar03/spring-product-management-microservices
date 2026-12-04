@@ -93,6 +93,14 @@ public class SecurityConfig {
                                 "/api/products/**"
                         ).permitAll()
 
+                        // Swagger UI and OpenAPI documentation
+                        .pathMatchers(
+                                "/swagger-ui.html",
+                                "/swagger-ui/**",
+                                "/v3/api-docs/**",
+                                "/webjars/**"
+                        ).permitAll()
+
                         // Product write operations: ADMIN only
                         .pathMatchers(
                                 HttpMethod.POST,
