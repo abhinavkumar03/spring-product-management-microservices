@@ -1,5 +1,6 @@
 package com.tenarai.poc.order.service;
 
+import com.tenarai.poc.order.client.ProductServiceAccess;
 import com.tenarai.poc.order.client.ProductServiceClient;
 import com.tenarai.poc.order.dto.request.CreateOrderRequest;
 import com.tenarai.poc.order.dto.request.OrderItemRequest;
@@ -32,16 +33,19 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final ProductServiceClient productServiceClient;
     private final OrderNumberGenerator orderNumberGenerator;
+    private final ProductServiceAccess productServiceAccess;
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
 
     public OrderService(
             OrderRepository orderRepository,
             ProductServiceClient productServiceClient,
-            OrderNumberGenerator orderNumberGenerator
+            OrderNumberGenerator orderNumberGenerator,
+            ProductServiceAccess productServiceAccess
     ) {
         this.orderRepository = orderRepository;
         this.productServiceClient = productServiceClient;
         this.orderNumberGenerator = orderNumberGenerator;
+        this.productServiceAccess = productServiceAccess;
     }
 
     @Transactional
@@ -146,7 +150,7 @@ public class OrderService {
 
     private ProductResponse getProduct(Long productId) {
         try {
-            return productServiceClient.getProductById(productId);
+            return productServiceAccess.getProductById(productId);
         } catch (FeignException.NotFound exception) {
             throw new ProductUnavailableException(
                     "Product not found: " + productId

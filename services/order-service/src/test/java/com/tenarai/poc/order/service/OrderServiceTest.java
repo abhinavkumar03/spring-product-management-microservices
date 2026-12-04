@@ -18,6 +18,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import com.tenarai.poc.order.client.ProductServiceAccess;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -38,6 +39,9 @@ class OrderServiceTest {
 
     @Mock
     private OrderNumberGenerator orderNumberGenerator;
+
+    @Mock
+    private ProductServiceAccess productServiceAccess;
 
     @InjectMocks
     private OrderService orderService;
@@ -68,7 +72,7 @@ class OrderServiceTest {
     @Test
     void createOrderSuccessfully() {
         when(orderNumberGenerator.generate()).thenReturn("ORD-TEST123456");
-        when(productServiceClient.getProductById(1L)).thenReturn(product);
+        when(productServiceAccess.getProductById(1L)).thenReturn(product);
         when(orderRepository.saveAndFlush(any(Order.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -102,8 +106,8 @@ class OrderServiceTest {
         ));
 
         when(orderNumberGenerator.generate()).thenReturn("ORD-TEST123456");
-        when(productServiceClient.getProductById(1L)).thenReturn(product);
-        when(productServiceClient.getProductById(2L)).thenReturn(secondProduct);
+        when(productServiceAccess.getProductById(1L)).thenReturn(product);
+        when(productServiceAccess.getProductById(2L)).thenReturn(secondProduct);
         when(orderRepository.saveAndFlush(any(Order.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -129,7 +133,7 @@ class OrderServiceTest {
         ));
 
         when(orderNumberGenerator.generate()).thenReturn("ORD-TEST123456");
-        when(productServiceClient.getProductById(1L)).thenReturn(product);
+        when(productServiceAccess.getProductById(1L)).thenReturn(product);
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -144,7 +148,7 @@ class OrderServiceTest {
         product.setActive(false);
 
         when(orderNumberGenerator.generate()).thenReturn("ORD-TEST123456");
-        when(productServiceClient.getProductById(1L)).thenReturn(product);
+        when(productServiceAccess.getProductById(1L)).thenReturn(product);
 
         assertThrows(
                 ProductUnavailableException.class,
@@ -160,7 +164,7 @@ class OrderServiceTest {
         product.setStockQuantity(1);
 
         when(orderNumberGenerator.generate()).thenReturn("ORD-TEST123456");
-        when(productServiceClient.getProductById(1L)).thenReturn(product);
+        when(productServiceAccess.getProductById(1L)).thenReturn(product);
 
         assertThrows(
                 InsufficientStockException.class,
@@ -174,8 +178,12 @@ class OrderServiceTest {
     @Test
     void createOrderHandlesProductServiceFailure() {
         when(orderNumberGenerator.generate()).thenReturn("ORD-TEST123456");
-        when(productServiceClient.getProductById(1L))
-                .thenThrow(mock(FeignException.class));
+
+        when(productServiceAccess.getProductById(1L))
+                .thenThrow(new ProductServiceException(
+                        "Product Service is temporarily unavailable.",
+                        new RuntimeException("Simulated Product Service failure")
+                ));
 
         assertThrows(
                 ProductServiceException.class,
